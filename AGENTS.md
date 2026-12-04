@@ -20,9 +20,9 @@ ldt/core.py            salida, tablas, entorno, procesos, detección de proyecto
 ldt/ui.py              color, símbolos y marcos (nada de esto sale si no hay TTY)
 ldt/menu.py            menú interactivo de `ldt` sin argumentos
 ldt/browser/           daemon Playwright + cliente + CLI
-ldt/cmds/              dev, ports, db, http, envck, scan, test, docker, status, cleanup
+ldt/cmds/              dev, ports, db, http, envck, scan, test, docker, status, tools, cleanup
 rules/ldt.md           el texto que se instala en el archivo de instrucciones del agente
-install.ps1            PATH + regla en Windows (idempotente)
+install.ps1            PATH + regla en Windows, y la tarea de `tools sync` con -ToolsSync (idempotente)
 install.sh             lo mismo en Linux y macOS (idempotente)
 ```
 
@@ -166,6 +166,28 @@ trae). Las decisiones:
 - **El smoke automático es sólo playwright en Python**, porque es lo que ya rompió y lo que
   el build no prueba solo. Para lo demás está `--smoke`. No se levanta el server: sin las
   variables reales no arranca, y un falso negativo enseña a ignorar el comando.
+
+## `tools`
+
+- **La versión de los repos sale de su rama default en `origin`, no del working tree.** Una
+  rama a medio hacer en un clon no tiene que mover la máquina; `--fetch` la actualiza antes
+  de leer. La rama es `origin/HEAD`, con `origin/main` y `origin/master` de respaldo.
+- **La carpeta de repos se deduce de dónde está clonado `ldt`** (su padre), porque lo normal
+  es tenerlo al lado de los repos. `--root` y `LDT_REPOS` la cambian. Los legacy que no se
+  quieren contar van por `--ignore` / `LDT_TOOLS_IGNORE`: nada de nombres fijos en el código.
+- **`sync` nunca baja una versión** y nunca deja la máquina adelante de los repos. Si lo local
+  está adelante (alguien actualizó Node a mano), sólo lo avisa: bajar Node por su cuenta rompe
+  más de lo que arregla.
+- **Node y Python van por winget con `--version` exacta.** Son instaladores de máquina: desde la
+  tarea programada (sesión del usuario, sin privilegios) winget pide el UAC en pantalla.
+  Registrar la tarea con privilegios altos evitaría el UAC, pero exige correr `install.ps1`
+  como administrador, y es lo que no queremos pedir. Por eso la tarea es opt-in
+  (`-ToolsSync`): instalar `ldt` no tiene que empezar a instalar cosas solo.
+- **uv no se pisa en uso**: winget lo instala como portable y falla con "Acceso denegado" si
+  hay un `uv.exe` vivo (suelen ser servidores MCP levantados con `uvx`). Se deja pendiente
+  para la próxima corrida en vez de cerrarlos.
+- La última versión publicada se consulta sólo para pnpm, corepack y uv: Node y Python los
+  siguen Dependabot o Renovate en los `FROM` de los Dockerfiles.
 
 ## Windows
 

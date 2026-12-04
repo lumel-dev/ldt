@@ -57,6 +57,9 @@ Los dos instaladores son idempotentes y hacen lo mismo: dejan `ldt` invocable y 
 y, si ese directorio no está en tu PATH, te imprime la línea para agregarlo — no edita el
 rc de tu shell por su cuenta.
 
+En Windows, `-ToolsSync` registra además una tarea semanal que corre `ldt tools sync` (ver
+`ldt tools` más abajo).
+
 Sin PATH, todo se puede invocar como `python /ruta/a/ldt/ldt.py <...>`.
 
 ## Comandos
@@ -72,6 +75,7 @@ Sin PATH, todo se puede invocar como `python /ruta/a/ldt/ldt.py <...>`.
 | `ldt dev` | Server de desarrollo en background + sus logs |
 | `ldt test` | Correr la suite de tests del proyecto |
 | `ldt docker check` | Buildear la imagen Docker en local (el árbol actual o un PR) antes de mergear |
+| `ldt tools` | Node, Python, uv y pnpm de tu máquina contra los que usan tus repos |
 | `ldt ports` | Qué escucha en cada puerto, y matar al que quedó colgado |
 | `ldt db` | Consultar la base PostgreSQL del proyecto (dev y solo lectura por defecto; `--prod` para producción) |
 | `ldt http` | Requests con salida legible; esperar a que un server levante |
@@ -209,6 +213,29 @@ importa la base al recolectar las rutas falla con "Falta DATABASE_URL". Pasala c
 del archivo de entorno del proyecto: ahí suele estar producción y el valor quedaría en la
 cache de build.
 
+### `ldt tools`
+
+Compara Node, Python, uv y pnpm de tu máquina con los que usan tus repos en su rama default
+(los `FROM` de los Dockerfiles, el `setup-uv` de la CI y el `packageManager`), y para pnpm,
+corepack y uv también con lo último publicado, que Dependabot y Renovate no siguen.
+
+```bash
+ldt tools check            # local / repos / última publicada, y qué repos quedaron desalineados
+ldt tools sync --dry-run   # qué actualizaría
+ldt tools sync             # lleva tu máquina a la versión de los repos (pnpm self-update y winget)
+```
+
+Los repos se buscan hasta tres niveles debajo de la carpeta donde clonaste `ldt`; si los tenés
+en otro lado, pasala con `--root` o `LDT_REPOS`. Un repo viejo a propósito, que no querés que
+cuente como desalineado, va con `--ignore <repo>` o `LDT_TOOLS_IGNORE=a,b`.
+
+`sync` nunca te deja adelante de los repos: lo que anda en tu máquina tiene que andar en el
+deploy, y si estás adelante sólo te lo avisa. En Windows, Node, Python y uv se instalan con
+winget en la versión exacta (Node y Python son de toda la máquina, así que Windows pide
+confirmar el UAC); en Linux y macOS se actualiza pnpm y del resto te dice qué versión
+instalar. `install.ps1 -ToolsSync` lo deja corriendo los lunes a las 10 (o apenas prendés la
+PC, si estaba apagada), con el resultado en `~/.ldt/logs/tools-sync.log`.
+
 ### `ldt db`
 
 ```bash
@@ -232,7 +259,7 @@ en una base que no es dev pide además `--prod`. Si `q` corta en el LIMIT implí
 Todo fuera del repo en el que se trabaja, en `~/.ldt/`: `sessions/` (browsers vivos),
 `daemons/` (registro por pid, para que un Chromium nunca quede invisible), `profiles/`
 (perfiles con login, sólo si se usó `--profile`), `shots/` (screenshots y PDFs), `logs/`
-(salida de los dev servers, de los tests y de `docker check`), `worktrees/` (los PRs que
+(salida de los dev servers, de los tests, de `docker check` y de `tools sync`), `worktrees/` (los PRs que
 buildea `docker check`, se borran al terminar), `procs/` (procesos levantados por `ldt dev`).
 
 Se puede mover con la variable de entorno `LDT_HOME`.
