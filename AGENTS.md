@@ -196,6 +196,12 @@ Es el entorno donde más se usa, y no es un caso borde.
 - Los procesos detached usan `CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP`; en POSIX,
   `start_new_session`. (`DETACHED_PROCESS` también sobrevive al padre, pero se come la
   redirección de stdout y el log quedaba vacío.)
+- **Lo que corre la tarea programada no puede abrir consolas.** La tarea lanza `tools sync`
+  con `pythonw`, que no tiene consola, y cada `git`, `pnpm` o `winget` que se lanza desde ahí
+  abre la suya un instante. Como la tarea recupera la corrida perdida al iniciar Windows, eso
+  eran decenas de ventanas parpadeando en las carpetas de los repos (y el usuario, al
+  cerrarlas, cortaba el sync). Por eso `tools` lanza todo por `_run`, que pasa
+  `CREATE_NO_WINDOW`; un comando nuevo que pueda correr desde la tarea tiene que hacer lo mismo.
 - `ldt dev` lanza con `shell=True` (hace falta para resolver `pnpm.cmd`), así que el pid que
   se guarda es el del shell y el `node` real queda aparte. Se anota como `port_pid` al
   arrancar —quién tomó el puerto y no estaba antes— y al parar se matan **sólo esos dos**.
