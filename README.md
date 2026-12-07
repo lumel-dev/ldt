@@ -213,6 +213,20 @@ importa la base al recolectar las rutas falla con "Falta DATABASE_URL". Pasala c
 del archivo de entorno del proyecto: ahí suele estar producción y el valor quedaría en la
 cache de build.
 
+Para no repetirlas en cada corrida, guardalas una vez en `~/.ldt/docker-build-env.json`,
+por nombre de repo (el del remoto `origin`). `null` va con un placeholder; un string es el
+valor tal cual, así que **sólo valores públicos**:
+
+```json
+{
+  "mi-web": { "NEXT_PUBLIC_SITE_URL": null, "CMS_API_URL": "https://cms.example.com" },
+  "mi-panel": { "DATABASE_URL": null }
+}
+```
+
+`docker check` las aplica solas y avisa cuáles usó. Un `--build-env` explícito pisa la
+misma clave.
+
 ### `ldt tools`
 
 Compara Node, Python, uv y pnpm de tu máquina con los que usan tus repos en su rama default

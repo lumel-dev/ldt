@@ -163,6 +163,12 @@ trae). Las decisiones:
   `DATABASE_URL`). Para que el `ARG` llegue a los `RUN` se buildea una copia del
   Dockerfile con `ARG KEY` después de cada `FROM`, como hacen las plataformas de deploy; la
   copia va a `~/.ldt/tmp/`, no al repo.
+- **Las variables de build de cada repo se guardan en `~/.ldt/docker-build-env.json`**, por
+  nombre del remoto `origin` (así sirve desde un fork o una carpeta con otro nombre), y
+  `docker check` las aplica solas. Sin esto había que acordarse del `--build-env` en cada
+  corrida, y una tanda de PRs de dependencias daba builds "fallidos" que no lo eran. Va en el
+  HOME de ldt y no en el repo, como el resto del estado. Sólo placeholders (`null`) o valores
+  públicos; un `--build-env` explícito pisa la clave.
 - **El smoke automático es sólo playwright en Python**, porque es lo que ya rompió y lo que
   el build no prueba solo. Para lo demás está `--smoke`. No se levanta el server: sin las
   variables reales no arranca, y un falso negativo enseña a ignorar el comando.
