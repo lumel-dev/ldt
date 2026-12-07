@@ -45,6 +45,15 @@ LATEST = {  # de dónde sale lo último publicado
 }
 
 
+def _run(cmd: list[str], **kw) -> subprocess.CompletedProcess:
+    """subprocess.run sin abrir una consola. La tarea semanal corre `sync` con pythonw, que no
+    tiene consola: sin CREATE_NO_WINDOW, cada git, pnpm o winget abre la suya un instante (al
+    iniciar Windows, si la corrida se había perdido, son decenas de ventanas parpadeando)."""
+    if sys.platform == "win32":
+        kw.setdefault("creationflags", subprocess.CREATE_NO_WINDOW)
+    return subprocess.run(cmd, capture_output=True, **kw)
+
+
 def _v(s: str | None) -> tuple[int, ...] | None:
     m = re.search(r"(\d+)\.(\d+)\.(\d+)", s or "")
     return tuple(int(x) for x in m.groups()) if m else None
@@ -55,7 +64,7 @@ def _s(v: tuple[int, ...] | None) -> str | None:
 
 
 def _git(repo: Path, *args: str) -> str:
-    r = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, encoding="utf-8")
+    r = _run(["git", "-C", str(repo), *args], text=True, encoding="utf-8")
     return r.stdout if r.returncode == 0 else ""
 
 
@@ -146,7 +155,7 @@ def local_versions() -> dict[str, str | None]:
         exe = shutil.which(cmd[0])
         if not exe:
             return None
-        r = subprocess.run([exe, *cmd[1:]], capture_output=True, text=True)
+        r = _run([exe, *cmd[1:]], text=True)
         return _s(_v(r.stdout + r.stderr))
 
     return {
@@ -221,7 +230,7 @@ def _in_use(tool: str) -> int:
     y no puede pisar un .exe en uso. Node y Python son MSI y se reemplazan igual."""
     if tool != "uv" or sys.platform != "win32":
         return 0
-    r = subprocess.run(["tasklist", "/FI", "IMAGENAME eq uv.exe", "/FO", "CSV", "/NH"], capture_output=True, text=True)
+    r = _run(["tasklist", "/FI", "IMAGENAME eq uv.exe", "/FO", "CSV", "/NH"], text=True)
     return sum(1 for line in r.stdout.splitlines() if line.lower().startswith('"uv.exe"'))
 
 
@@ -268,7 +277,7 @@ def cmd_sync(args):
             # vivos suelen ser servidores MCP que el agente levantó con uvx: no se cierran.
             lines.append(f"{r['tool']}: {r['local']} -> {r['repos']} pendiente: {busy} proceso(s) usándolo, se reintenta la próxima corrida")
             continue
-        res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        res = _run(cmd, text=True, encoding="utf-8", errors="replace")
         ok = res.returncode == 0
         tail = (res.stdout + res.stderr).strip().splitlines()[-1:] if not ok else []
         lines.append(f"{r['tool']}: {r['local'] or 'no instalado'} -> {r['repos']} {'ok' if ok else 'FALLO'} {' '.join(tail)}".rstrip())
