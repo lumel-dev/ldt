@@ -32,6 +32,15 @@ PY_PLAYWRIGHT_SMOKE = (
     "    b.close()\n"
 )
 
+# Las variables que la plataforma de deploy le pasa al build de cada repo y sin las que el build
+# falla en local. Se guardan una vez en este archivo y `docker check` las aplica solas; un
+# `--build-env` explicito pisa la misma clave. Va en el HOME de ldt y no en el repo, como todo
+# el estado de ldt. Formato: {"<repo>": {"KEY": null | "valor"}}, con <repo> el nombre del
+# remoto `origin` (vale igual desde un fork o una carpeta con otro nombre). null va con un
+# placeholder; un string es el valor tal cual, asi que SOLO valores publicos: nada de
+# secretos ni la base de produccion (ver parse_build_env).
+BUILD_ENV_FILE = core.HOME / "docker-build-env.json"
+
 ERROR_LINE = re.compile(r"\berror\b|exit code|not found|cannot|failed", re.IGNORECASE)
 
 
@@ -102,6 +111,20 @@ def parse_build_env(items: list[str]) -> dict[str, str]:
     return env
 
 
+def repo_name(root: Path) -> str:
+    """El nombre del repo segun `origin`; si no hay remoto, el de la carpeta."""
+    url = _run(["git", "remote", "get-url", "origin"], cwd=root).stdout.strip()
+    name = re.sub(r"\.git$", "", url.rstrip("/").rsplit("/", 1)[-1]) if url else ""
+    return name or root.name
+
+
+def known_build_env(root: Path) -> dict[str, str]:
+    known = core.read_json(BUILD_ENV_FILE).get(repo_name(root)) or {}
+    if not isinstance(known, dict):
+        return {}
+    return {k: (v if isinstance(v, str) else placeholder(k)) for k, v in known.items()}
+
+
 def with_args(dockerfile: Path, env: dict[str, str], dest: Path) -> Path:
     """Copia del Dockerfile con un `ARG` por variable despues de cada FROM.
 
@@ -147,7 +170,8 @@ def cmd_check(a):
         tag = image_tag(root, a.pr)
         suffix = f"-pr{a.pr}" if a.pr else ""
         log = core.LOGS / f"{core.project_slug(root)}-docker{suffix}.log"
-        build_env = parse_build_env(a.build_env or [])
+        known = known_build_env(root)
+        build_env = {**known, **parse_build_env(a.build_env or [])}
         cmd = ["docker", "build", "--progress=plain", "-t", tag]
         if build_env:
             tmp_dockerfile = core.HOME / "tmp" / f"{core.project_slug(root)}{suffix}.Dockerfile"
@@ -183,6 +207,7 @@ def cmd_check(a):
         "build": {"exit_code": build.returncode, "seconds": secs, "errors": errors},
         "smoke": smoke,
         "build_env": list(build_env),  # solo las claves: un valor explicito puede ser secreto
+        "build_env_saved": list(known),  # las que salieron de BUILD_ENV_FILE
         "log": str(log),
     }
 
@@ -194,7 +219,8 @@ def cmd_check(a):
         if re.search(r"\b(falta|missing|undefined|required)\b.*\b[A-Z][A-Z0-9_]{3,}\b", output, re.IGNORECASE):
             text.append(ui.dim(
                 "si falta una variable que el deploy le pasa al build, repetir con --build-env KEY "
-                "(va un placeholder) o --build-env KEY=valor"
+                "(va un placeholder) o --build-env KEY=valor, y guardarla en "
+                f"{BUILD_ENV_FILE} para que la proxima vez vaya sola"
             ))
     else:
         text.append(f"build ok ({secs}s)")
@@ -204,6 +230,8 @@ def cmd_check(a):
             text += [f"  {l}" for l in smoke["output"].splitlines()[-10:]]
         else:
             text.append(ui.dim("smoke: no hay (pasalo con --smoke \"<cmd>\")"))
+    if known:
+        text.append(ui.dim(f"variables de build guardadas ({BUILD_ENV_FILE.name}): {', '.join(known)}"))
     text.append(ui.dim(f"imagen: {tag}" if a.keep else "imagen borrada"))
     text.append(ui.dim(f"log completo: {log}"))
     core.out(payload, a.json, "\n".join(text))

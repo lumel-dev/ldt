@@ -56,7 +56,9 @@ Reglas:
   de mergear un PR (incluidos los de Dependabot o Renovate) que toca el `Dockerfile` o las
   dependencias de un repo con Dockerfile, correr `ldt docker check --pr <N>`, y no mergear
   si falla. Si el build pide una variable que el deploy le pasa en build time (ej. "Falta
-  DATABASE_URL"), repetir con `--build-env DATABASE_URL`: no es un error del PR.
+  DATABASE_URL"), repetir con `--build-env DATABASE_URL`: no es un error del PR. Y guardarla
+  en `~/.ldt/docker-build-env.json` (`{"<repo>": {"DATABASE_URL": null}}`) para que la
+  próxima vez vaya sola.
 - `ldt db` es read-only por defecto; escribir necesita `--write` **y** que el usuario lo
   autorice, porque la URL del proyecto suele apuntar a una base real. Si el proyecto tiene
   `DATABASE_URL_DEV`, `ldt db` va a dev y producción se pide con `--prod`: **mirar la línea
