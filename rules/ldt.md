@@ -22,6 +22,7 @@ ldt ports 3000 --kill                     ver o liberar un puerto ocupado
 ldt db tables | schema <t> | q "<sql>"    consultar la base PostgreSQL del proyecto
 ldt http get /api/health                  requests contra el server local
 ldt env check                             variables de entorno que faltan (sin mostrar valores)
+ldt md <archivo|url|-> [-o x.md]          HTML a Markdown para LEER contenido con menos tokens
 ldt cleanup                               cerrar lo que abrió ldt (al final, no entre pasos)
 ```
 
@@ -64,6 +65,13 @@ Reglas:
   `DATABASE_URL_DEV`, `ldt db` va a dev y producción se pide con `--prod`: **mirar la línea
   `db: … [dev]` / `[!! PRODUCCION]`** que imprime antes de sacar conclusiones, y usar
   `--limit 0` para contar o chequear "todas" las filas (si no, corta en 50 y lo avisa).
+- **Para leer el contenido de un HTML, `ldt md` antes que leer el archivo crudo**: un `.html`
+  en disco, una página que hace falta completa y literal (docs, changelog), o lo que devuelve un
+  comando (`| ldt md -`). **No** para depurar una UI, escribir selectores o scrapers, ni editar
+  el HTML: ahí hace falta justo el markup que tira. Tampoco para una pregunta puntual sobre una
+  página (la herramienta de fetch del agente, si resume, es más barata), ni para SPAs o páginas
+  con login (`ldt browser`). Si la línea `md:` pasa de ~6k tokens, `-o` a un archivo y leerlo
+  por partes; si dice `--full` y falta algo, repetir con `--full`.
 - `ldt env` nunca imprime secretos salvo `--reveal`, que no hay que usar por iniciativa
   propia.
 - El detalle está en `ldt help` y `ldt <grupo> --help`.

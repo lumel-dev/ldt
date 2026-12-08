@@ -16,7 +16,7 @@ import sys
 
 from ldt import core, menu, ui
 from ldt.browser import cli as browser_cli
-from ldt.cmds import cleanup, db, dev, docker, envck, http, ports, scan, status, test, tools
+from ldt.cmds import cleanup, db, dev, docker, envck, http, md, ports, scan, status, test, tools
 
 VERSION = "1.4.0"
 
@@ -31,6 +31,7 @@ EXAMPLES = [
     ('ldt db --prod q "select count(*) from users"', "la misma, contra produccion a proposito"),
     ("ldt ports 3000 --kill", "liberar un puerto colgado"),
     ("ldt env check", "variables que faltan (sin mostrar valores)"),
+    ("ldt md docs.html -o docs.md", "HTML a Markdown para leer contenido con menos tokens"),
     ("ldt docker check --pr 65", "buildear la imagen de un PR en local antes de mergear"),
     ("ldt tools check", "Node, Python, uv y pnpm locales contra los de tus repos"),
     ("ldt cleanup", "cerrar el dev server y el browser al terminar"),
@@ -160,7 +161,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="group")
     parser.set_defaults(func=cmd_welcome)
 
-    for module in (browser_cli, dev, ports, db, http, envck, scan, test, docker, status, tools, cleanup, menu):
+    for module in (browser_cli, dev, ports, db, http, md, envck, scan, test, docker, status, tools, cleanup, menu):
         module.register(sub)
 
     p = sub.add_parser("help", help="la lista completa de comandos, con ejemplos")

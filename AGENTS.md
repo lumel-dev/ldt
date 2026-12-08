@@ -20,7 +20,7 @@ ldt/core.py            salida, tablas, entorno, procesos, detección de proyecto
 ldt/ui.py              color, símbolos y marcos (nada de esto sale si no hay TTY)
 ldt/menu.py            menú interactivo de `ldt` sin argumentos
 ldt/browser/           daemon Playwright + cliente + CLI
-ldt/cmds/              dev, ports, db, http, envck, scan, test, docker, status, tools, cleanup
+ldt/cmds/              dev, ports, db, http, md, envck, scan, test, docker, status, tools, cleanup
 rules/ldt.md           el texto que se instala en el archivo de instrucciones del agente
 install.ps1            PATH + regla en Windows, y la tarea de `tools sync` con -ToolsSync (idempotente)
 install.sh             lo mismo en Linux y macOS (idempotente)
@@ -28,7 +28,7 @@ install.sh             lo mismo en Linux y macOS (idempotente)
 
 ## Restricciones de diseño
 
-**Cero dependencias propias.** Todo lo que se usa (playwright, psycopg2, certifi) se espera
+**Cero dependencias propias.** Todo lo que se usa (playwright, psycopg2, certifi, markdownify) se espera
 ya instalado en el sistema, y el resto es stdlib. Nada de virtualenv ni de `pip install` en
 los proyectos: `ldt` tiene que andar parado en cualquier repo sin tocarlo.
 
@@ -172,6 +172,31 @@ trae). Las decisiones:
 - **El smoke automático es sólo playwright en Python**, porque es lo que ya rompió y lo que
   el build no prueba solo. Para lo demás está `--smoke`. No se levanta el server: sin las
   variables reales no arranca, y un falso negativo enseña a ignorar el comando.
+
+## `md`
+
+Existe para que un agente lea el **contenido** de un HTML sin pagar el markup. Cuándo
+conviene y cuándo no está en `rules/ldt.md`; acá, por qué está hecho así.
+
+- **Nada de heurísticas de "contenido principal".** Se probó trafilatura, en Markdown y en
+  HTML: parte listas, resuelve mal los links relativos (`docs.python.org/os.path.html` en
+  vez de `/3/library/os.path.html`, un link que lleva a otro lado) y en un listado como
+  Hacker News tira todos los links y deja una palabra por renglón. Un resultado que parece
+  fiel y no lo es enseña al agente a desconfiar del comando. `main` elige el subárbol que
+  la página declara (`<main>`, `role=main`, un único `<article>`; si no, el `<body>`) y le
+  saca el chrome (nav, header, footer, aside, roles de landmark, ids/clases de cookies). No
+  reescribe nada.
+- **Si `main` sale casi vacío** en una página con texto, cae a `full` y lo avisa.
+- **Las tablas sin `<th>` con bloques adentro se aplanan a divs.** Son layout (los mails),
+  y convertidas quedaban como una tabla de una celda con el mail entero adentro.
+- **Primero se pide `text/markdown`.** Varios sitios de docs (Next.js, Vercel, Cloudflare)
+  devuelven su propio Markdown por negociación de contenido, y eso es mejor que convertir.
+- **Los fetch van con el bundle de certifi.** El Python de Windows no encontraba las CA del
+  sistema y `example.com` fallaba por certificado.
+- **El Markdown va a stdout y el resumen a stderr**, para poder redirigirlo limpio. Con
+  `-o` se escribe el archivo y sólo sale el resumen: es la forma de leer algo grande por
+  partes sin que la salida del Bash del agente lo corte.
+- Los tokens se estiman como caracteres / 4. Alcanza para comparar; no hay tokenizer.
 
 ## `tools`
 

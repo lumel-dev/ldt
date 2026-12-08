@@ -27,6 +27,7 @@ screenshot: C:\Users\vos\.ldt\shots\default-1790024289.png
 - Python 3.10+
 - [Playwright](https://playwright.dev/python/) y su Chromium, para `ldt browser`
 - `psycopg2`, para `ldt db`
+- `markdownify`, para `ldt md`
 - en Linux/macOS, `ss` (iproute2) o `lsof`, para `ldt ports` — en Windows alcanza con
   `netstat`, que ya viene
 
@@ -80,6 +81,7 @@ Sin PATH, todo se puede invocar como `python /ruta/a/ldt/ldt.py <...>`.
 | `ldt db` | Consultar la base PostgreSQL del proyecto (dev y solo lectura por defecto; `--prod` para producción) |
 | `ldt http` | Requests con salida legible; esperar a que un server levante |
 | `ldt env` | Qué variables faltan, sin imprimir secretos |
+| `ldt md` | HTML (archivo, URL o stdin) a Markdown, para leer contenido gastando menos tokens |
 | `ldt cleanup` | Cerrar el dev server y el navegador que quedaron abiertos |
 | `ldt doctor` | Verificar (o instalar) lo que necesita; `--fix` limpia lo colgado |
 
@@ -267,6 +269,24 @@ su variante de dev** (`DATABASE_URL_DEV`, `_DEVELOPMENT`, `_LOCAL`): ahí va a d
 se pide con `--prod` (o `--key DATABASE_URL`). Cada comando imprime por stderr a qué base fue,
 con `[dev]` o `[!! PRODUCCION]`. La conexión se abre en modo read-only salvo `--write`, y escribir
 en una base que no es dev pide además `--prod`. Si `q` corta en el LIMIT implícito, lo avisa.
+
+### `ldt md`
+
+Convierte HTML a Markdown para leer su **contenido** sin pagar el markup: en páginas reales
+el resultado pesa entre el 2 % y el 30 % de los tokens del HTML.
+
+```bash
+ldt md pagina.html                     # archivo; el Markdown a stdout, el resumen a stderr
+ldt md https://docs.x.com/guia -o g.md # una URL, a un archivo
+curl -s <url> | ldt md - --base-url <url>
+ldt md <fuente> --full                 # la página entera, no sólo el contenido principal
+```
+
+Por defecto se queda con el contenido principal: el `<main>` de la página (o el `<body>`)
+sin navegación, header, footer ni banners de cookies. Si una URL ofrece su propio Markdown
+(`Accept: text/markdown`), usa ese. Una página que arma JS en el cliente llega casi vacía y
+lo avisa: para esas está `ldt browser`. Sirve para leer, no para depurar una UI ni escribir
+selectores, que necesitan justo el markup que se tira.
 
 ## Dónde queda el estado
 
