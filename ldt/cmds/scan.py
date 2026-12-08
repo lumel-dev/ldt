@@ -170,6 +170,13 @@ def cmd_doctor(a):
     except ImportError:
         check("psycopg2", False, "pip install psycopg2-binary  (necesario para `ldt db`)")
 
+    try:
+        import markdownify  # noqa: F401
+
+        check("markdownify", True, "")
+    except ImportError:
+        check("markdownify", False, "pip install markdownify  (necesario para `ldt md`)")
+
     for tool in ("node", "pnpm", "git", "docker"):
         path = shutil.which(tool)
         check(tool, bool(path), path or "no esta en el PATH")
@@ -227,7 +234,7 @@ def cmd_doctor(a):
         return cmd_doctor(a)
 
     if a.install:
-        subprocess.run([sys.executable, "-m", "pip", "install", "--user", "playwright", "psycopg2-binary"], check=False)
+        subprocess.run([sys.executable, "-m", "pip", "install", "--user", "playwright", "psycopg2-binary", "markdownify"], check=False)
         subprocess.run([sys.executable, "-m", "playwright", "install", "chromium"], check=False)
         a.install = False
         return cmd_doctor(a)
@@ -257,6 +264,6 @@ def register(sub):
     p.set_defaults(func=cmd_scan)
 
     p = sub.add_parser("doctor", help="verificar que ldt tiene todo lo que necesita")
-    p.add_argument("--install", action="store_true", help="instalar lo que falte (playwright + chromium + psycopg2)")
+    p.add_argument("--install", action="store_true", help="instalar lo que falte (playwright + chromium + psycopg2 + markdownify)")
     p.add_argument("--fix", action="store_true", help="cerrar browsers huerfanos y limpiar registros vencidos")
     p.set_defaults(func=cmd_doctor)
