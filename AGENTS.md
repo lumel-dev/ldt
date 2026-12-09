@@ -20,7 +20,9 @@ ldt/core.py            salida, tablas, entorno, procesos, detección de proyecto
 ldt/ui.py              color, símbolos y marcos (nada de esto sale si no hay TTY)
 ldt/menu.py            menú interactivo de `ldt` sin argumentos
 ldt/browser/           daemon Playwright + cliente + CLI
-ldt/cmds/              dev, ports, db, http, md, envck, scan, test, docker, status, tools, cleanup
+ldt/cmds/              dev, ports, db, http, md, envck, scan, test, docker, status, tools, agents, cleanup
+herdr-plugin/          plugin de Herdr: acciones que llaman a `ldt agents plugin <acción>`
+tests/                 unittest de la stdlib (hoy, `agents` con un `herdr` falso)
 rules/ldt.md           el texto que se instala en el archivo de instrucciones del agente
 install.ps1            PATH + regla en Windows, y la tarea de `tools sync` con -ToolsSync (idempotente)
 install.sh             lo mismo en Linux y macOS (idempotente)
@@ -219,6 +221,49 @@ conviene y cuándo no está en `rules/ldt.md`; acá, por qué está hecho así.
   para la próxima corrida en vez de cerrarlos.
 - La última versión publicada se consulta sólo para pnpm, corepack y uv: Node y Python los
   siguen Dependabot o Renovate en los `FROM` de los Dockerfiles.
+
+## `agents`
+
+Le habla a [Herdr](https://herdr.dev) (el multiplexor de agentes) por su CLI, que devuelve JSON.
+Las decisiones:
+
+- **La CLI de Herdr, no su socket.** En Windows el socket es un named pipe; hablar el protocolo
+  crudo no agrega nada que `herdr api snapshot` / `herdr agent list` no den, y la CLI sigue los
+  cambios del protocolo. Los errores de Herdr llegan como JSON (en stdout o stderr) con un `code`
+  que se pasa tal cual en `error.code`.
+- **No levanta el servidor ni cierra nada.** El servidor de Herdr es de la persona (sus agentes
+  viven ahí). Sin servidor, `status` y `open` fallan con `server_not_running` y código 1, y en
+  `--json` sale igual el objeto, con `error`.
+- **`since` lo pone `ldt`.** Herdr sólo tiene un contador de cambios por agente
+  (`state_change_seq`), sin hora. `track_since` guarda en `~/.ldt/agents.json`, por sesión y
+  `terminal_id` (el `pane_id` cambia si el pane se mueve), cuándo vio cada estado. Si la primera
+  vista ya es el estado actual, el momento es una cota: `since_known: false`. Se escribe atómico
+  porque varios agentes corren `status` a la vez.
+- **`open` no duplica.** Busca primero un agente y después cualquier pane con el cwd dentro del
+  repo (`core.belongs`); sólo si no hay ninguno crea el workspace. El nombre del agente sale del
+  repo, ajustado a lo que acepta Herdr (`[a-z][a-z0-9_-]{0,31}`) y único entre los vivos. Un agente
+  que arranca preguntando algo (confiar en la carpeta, login) devuelve `agent_not_ready`: no es un
+  error de `open`, el agente queda `blocked` esperando a la persona.
+- `repo` es `null` si el cwd no tiene marcador de proyecto: un pane en el home no está "en un repo".
+- Las pruebas se hacen con una sesión con nombre (`herdr --session prueba server` y
+  `--session prueba`), nunca con la de la persona: un `open` de prueba le crearía workspaces en la
+  suya. Los tests de `tests/` usan un `herdr` falso y se corren en local
+  (`python -m unittest discover -s tests`): este repo no tiene CI.
+
+### El plugin de Herdr (`herdr-plugin/`)
+
+- **Sin lógica propia.** Cada acción del manifest llama a `ldt agents plugin <acción>`, y ahí vive
+  todo: sacar el repo del contexto, llamar a `ldt dev ...` y avisar con `herdr notification show`.
+- **Llama al `ldt.py` del mismo clon** (`python ../ldt.py`: Herdr corre las acciones con la carpeta
+  del plugin como cwd), no al `ldt` del PATH: así el plugin y `ldt` son siempre de la misma versión.
+- **El repo sale de `HERDR_PLUGIN_CONTEXT_JSON`**: `workspace_cwd`, si no `focused_pane_cwd`, si
+  no `--cwd`. `dev start` se corre como subproceso (`--json`) para leer el resultado y avisar.
+- **"Ver logs" es un pane de shell común** (`pane split` + `pane run "ldt dev logs -f"`), no un
+  `[[panes]]` del plugin: el lanzador de panes de plugin en Windows no resuelve shims `.cmd`, y un
+  pane de shell queda usable al cortar el follow.
+- `herdr pane run` no imprime nada cuando sale bien: `herdr()` toma salida vacía con código 0 como
+  éxito.
+- Sólo `platforms = ["windows"]` por ahora: en Linux y macOS el intérprete es `python3`.
 
 ## Windows
 
