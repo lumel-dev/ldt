@@ -1,4 +1,4 @@
-"""`ldt tools` — Node, Python, uv y pnpm de esta máquina contra los que usan tus repos.
+"""`ldt tools` — Node, Python, uv, pnpm y Rust de esta máquina contra los que usan tus repos.
 
 Existe porque nada mantiene la máquina de desarrollo igual a producción. Dependabot o Renovate
 suben la imagen de Node y de Python en los Dockerfiles, pero nadie actualiza el Node local; y
@@ -11,6 +11,13 @@ aviso.
 - `sync` lleva la máquina a **la versión de los repos, nunca más adelante**: lo que anda acá
   tiene que andar en el deploy. Si lo local está adelante, sólo lo avisa: bajar Node de versión
   por su cuenta rompe más de lo que arregla.
+
+Rust es distinto: ningún repo fija una versión (no hay `rust-toolchain.toml`), y lo que se
+compila con él son apps de escritorio, no un deploy que haya que igualar. Cuenta para los repos
+con `Cargo.toml` (en la raíz o en `src-tauri/`), y la referencia es la última estable: `sync`
+corre `rustup update stable` si lo local quedó atrás. No marca `outdated`, porque no hay versión
+de repo que subir. Tauri no entra acá: es una dependencia de cada repo, y la siguen Dependabot y
+la CI.
 
 Los repos se buscan hasta tres niveles debajo de la carpeta de trabajo (`--root`, `LDT_REPOS`
 o, si no, la carpeta donde está clonado `ldt`). La versión de cada uno sale de su rama default
@@ -38,6 +45,10 @@ LOG = core.HOME / "logs" / "tools-sync.log"
 
 # winget: id del paquete. Python va por minor (Python.Python.3.14), se completa al usarlo.
 WINGET = {"node": "OpenJS.NodeJS.LTS", "uv": "astral-sh.uv", "python": "Python.Python.{minor}"}
+RUST_LATEST = "https://api.github.com/repos/rust-lang/rust/releases/latest"
+# Ejecutables que, abiertos, impiden actualizar: winget no pisa un uv.exe portable en uso, y
+# rustup no puede reemplazar el toolchain mientras compila algo.
+IN_USE = {"uv": ("uv.exe",), "rust": ("cargo.exe", "rustc.exe")}
 LATEST = {  # de dónde sale lo último publicado
     "pnpm": "https://registry.npmjs.org/pnpm/latest",
     "corepack": "https://registry.npmjs.org/corepack/latest",
@@ -115,7 +126,7 @@ def _files(repo: Path, ref: str) -> dict[str, str]:
 
 def repo_versions(root: Path, ignore: set[str], fetch: bool = False) -> dict[str, dict[str, list[str]]]:
     """{herramienta: {versión: [repos que la usan]}}."""
-    found: dict[str, dict[str, list[str]]] = {k: {} for k in ("node", "python", "uv", "pnpm", "corepack")}
+    found: dict[str, dict[str, list[str]]] = {k: {} for k in ("node", "python", "uv", "pnpm", "corepack", "rust")}
 
     def add(tool: str, version: str | None, repo: Path) -> None:
         if version:
@@ -134,6 +145,8 @@ def repo_versions(root: Path, ignore: set[str], fetch: bool = False) -> dict[str
                 pm = ""
             if pm.startswith("pnpm@"):
                 add("pnpm", _s(_v(pm)), repo)
+        if _git(repo, "ls-tree", "--name-only", ref, "Cargo.toml", "src-tauri/Cargo.toml").strip():
+            add("rust", "stable", repo)
         docker = files.get("Dockerfile", "")
         for tool, rx in (
             ("node", r"^FROM node:(\d+\.\d+\.\d+)"),
@@ -164,6 +177,7 @@ def local_versions() -> dict[str, str | None]:
         "uv": ask("uv", "--version"),
         "pnpm": ask("pnpm", "-v"),
         "corepack": None,  # sólo se usa adentro de las imágenes
+        "rust": ask("rustc", "--version"),
     }
 
 
@@ -179,11 +193,48 @@ def latest_versions() -> dict[str, str | None]:
     return out
 
 
+def latest_rust() -> str | None:
+    """La última estable, del release de GitHub (la API pide un User-Agent)."""
+    try:
+        req = urllib.request.Request(RUST_LATEST, headers={"User-Agent": "ldt", "Accept": "application/vnd.github+json"})
+        with urllib.request.urlopen(req, timeout=15) as r:
+            return _s(_v(json.load(r).get("tag_name")))
+    except Exception:
+        return None
+
+
+def _rust_row(users: list[str], local: str | None) -> dict:
+    latest = latest_rust()
+    lv, tv = _v(local), _v(latest)
+    if not lv:
+        state = "falta"
+    elif not tv:
+        state = "?"  # sin red: no se sabe, y sync no toca nada
+    else:
+        state = "ok" if lv >= tv else "atrasado"
+    return {
+        "tool": "rust",
+        "local": local,
+        "repos": "stable",
+        "latest": latest,
+        "local_state": state,
+        "outdated": False,  # ningún repo fija versión: no hay nada que subir en los repos
+        "behind_repos": [],
+        "used_by": sorted(users),
+    }
+
+
 def report(root: Path, ignore: set[str], fetch: bool = False, with_latest: bool = True) -> list[dict]:
     repos, local = repo_versions(root, ignore, fetch), local_versions()
     latest = latest_versions() if with_latest else {}
     rows = []
     for tool, versions in repos.items():
+        if tool == "rust":
+            # Sólo si algún repo lo usa; la última estable se consulta igual en sync, que es
+            # justamente contra lo que se actualiza.
+            if versions:
+                rows.append(_rust_row(versions["stable"], local.get("rust")))
+            continue
         target = max(versions, key=_v) if versions else None
         lat = latest.get(tool)
         loc = local.get(tool)
@@ -213,6 +264,9 @@ def report(root: Path, ignore: set[str], fetch: bool = False, with_latest: bool 
 
 
 def _updater(tool: str, version: str) -> list[str] | None:
+    if tool == "rust":
+        exe = shutil.which("rustup")
+        return [exe, "update", "stable", "--no-self-update"] if exe else None
     if tool == "pnpm":
         exe = shutil.which("pnpm")
         return [exe, "self-update", version] if exe else None
@@ -226,12 +280,16 @@ def _updater(tool: str, version: str) -> list[str] | None:
 
 
 def _in_use(tool: str) -> int:
-    """Cuántos procesos tienen abierto el ejecutable. Sólo uv: winget lo instala como portable
-    y no puede pisar un .exe en uso. Node y Python son MSI y se reemplazan igual."""
-    if tool != "uv" or sys.platform != "win32":
+    """Cuántos procesos tienen abierto un ejecutable que la actualización tiene que pisar (ver
+    IN_USE). Node y Python son MSI y se reemplazan igual."""
+    names = IN_USE.get(tool)
+    if not names or sys.platform != "win32":
         return 0
-    r = _run(["tasklist", "/FI", "IMAGENAME eq uv.exe", "/FO", "CSV", "/NH"], text=True)
-    return sum(1 for line in r.stdout.splitlines() if line.lower().startswith('"uv.exe"'))
+    count = 0
+    for name in names:
+        r = _run(["tasklist", "/FI", f"IMAGENAME eq {name}", "/FO", "CSV", "/NH"], text=True)
+        count += sum(1 for line in r.stdout.splitlines() if line.lower().startswith(f'"{name}"'))
+    return count
 
 
 def _check_root(root: Path) -> None:
@@ -260,28 +318,29 @@ def cmd_sync(args):
     rows = report(root, _ignored(args), fetch=args.fetch, with_latest=False)
     lines, done = [], []
     for r in rows:
-        if r["local_state"] not in ("atrasado", "falta") or not r["repos"]:
+        target = r["latest"] if r["tool"] == "rust" else r["repos"]
+        if r["local_state"] not in ("atrasado", "falta") or not target:
             if r["local_state"] == "adelante":
                 lines.append(f"{r['tool']}: local {r['local']} adelante de los repos ({r['repos']}), no se toca")
             continue
-        cmd = _updater(r["tool"], r["repos"])
+        cmd = _updater(r["tool"], target)
         if not cmd:
-            lines.append(f"{r['tool']}: {r['local'] or 'no instalado'} -> {r['repos']}: actualizar a mano")
+            lines.append(f"{r['tool']}: {r['local'] or 'no instalado'} -> {target}: actualizar a mano")
             continue
         if args.dry_run:
-            lines.append(f"{r['tool']}: {r['local'] or 'no instalado'} -> {r['repos']} ({' '.join(cmd[:4])} ...)")
+            lines.append(f"{r['tool']}: {r['local'] or 'no instalado'} -> {target} ({' '.join(cmd[:4])} ...)")
             continue
         busy = _in_use(r["tool"])
         if busy:
             # winget no puede reemplazar un .exe abierto ("remove: Acceso denegado"). Los uv.exe
             # vivos suelen ser servidores MCP que el agente levantó con uvx: no se cierran.
-            lines.append(f"{r['tool']}: {r['local']} -> {r['repos']} pendiente: {busy} proceso(s) usándolo, se reintenta la próxima corrida")
+            lines.append(f"{r['tool']}: {r['local']} -> {target} pendiente: {busy} proceso(s) usándolo, se reintenta la próxima corrida")
             continue
         res = _run(cmd, text=True, encoding="utf-8", errors="replace")
         ok = res.returncode == 0
         tail = (res.stdout + res.stderr).strip().splitlines()[-1:] if not ok else []
-        lines.append(f"{r['tool']}: {r['local'] or 'no instalado'} -> {r['repos']} {'ok' if ok else 'FALLO'} {' '.join(tail)}".rstrip())
-        done.append({"tool": r["tool"], "from": r["local"], "to": r["repos"], "ok": ok})
+        lines.append(f"{r['tool']}: {r['local'] or 'no instalado'} -> {target} {'ok' if ok else 'FALLO'} {' '.join(tail)}".rstrip())
+        done.append({"tool": r["tool"], "from": r["local"], "to": target, "ok": ok})
     if not lines:
         lines.append("todo igual que los repos")
     if not args.dry_run:
@@ -300,9 +359,9 @@ def _common(p) -> None:
 
 
 def register(sub):
-    p = sub.add_parser("tools", help="Node, Python, uv y pnpm de esta maquina contra los de tus repos")
+    p = sub.add_parser("tools", help="Node, Python, uv, pnpm y Rust de esta maquina contra los de tus repos")
     s = p.add_subparsers(dest="cmd", required=True)
-    c = s.add_parser("check", help="local vs repos vs ultima publicada (pnpm, corepack, uv)")
+    c = s.add_parser("check", help="local vs repos vs ultima publicada (pnpm, corepack, uv, Rust)")
     _common(c)
     c.set_defaults(func=cmd_check)
     y = s.add_parser("sync", help="llevar esta maquina a las versiones de los repos (nunca mas adelante)")
