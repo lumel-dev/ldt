@@ -76,7 +76,7 @@ Sin PATH, todo se puede invocar como `python /ruta/a/ldt/ldt.py <...>`.
 | `ldt dev` | Server de desarrollo en background + sus logs |
 | `ldt test` | Correr la suite de tests del proyecto |
 | `ldt docker check` | Buildear la imagen Docker en local (el árbol actual o un PR) antes de mergear |
-| `ldt tools` | Node, Python, uv y pnpm de tu máquina contra los que usan tus repos |
+| `ldt tools` | Node, Python, uv, pnpm y Rust de tu máquina contra los que usan tus repos |
 | `ldt ports` | Qué escucha en cada puerto, y matar al que quedó colgado |
 | `ldt db` | Consultar la base PostgreSQL del proyecto (dev y solo lectura por defecto; `--prod` para producción) |
 | `ldt http` | Requests con salida legible; esperar a que un server levante |
@@ -231,15 +231,20 @@ misma clave.
 
 ### `ldt tools`
 
-Compara Node, Python, uv y pnpm de tu máquina con los que usan tus repos en su rama default
+Compara Node, Python, uv, pnpm y Rust de tu máquina con los que usan tus repos en su rama default
 (los `FROM` de los Dockerfiles, el `setup-uv` de la CI y el `packageManager`), y para pnpm,
 corepack y uv también con lo último publicado, que Dependabot y Renovate no siguen.
 
 ```bash
 ldt tools check            # local / repos / última publicada, y qué repos quedaron desalineados
 ldt tools sync --dry-run   # qué actualizaría
-ldt tools sync             # lleva tu máquina a la versión de los repos (pnpm self-update y winget)
+ldt tools sync             # lleva tu máquina a la versión de los repos (pnpm self-update, winget y rustup)
 ```
+
+Rust cuenta si algún repo tiene `Cargo.toml` (en la raíz o en `src-tauri/`). Como ningún repo
+fija una versión, la referencia es la última estable, y `sync` la instala con
+`rustup update stable` si quedaste atrás. Si `cargo` o `rustc` están compilando algo, lo deja
+para la próxima corrida. Tauri no entra acá: es una dependencia de cada repo, no de la máquina.
 
 Los repos se buscan hasta tres niveles debajo de la carpeta donde clonaste `ldt`; si los tenés
 en otro lado, pasala con `--root` o `LDT_REPOS`. Un repo viejo a propósito, que no querés que
