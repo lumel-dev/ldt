@@ -77,6 +77,7 @@ Sin PATH, todo se puede invocar como `python /ruta/a/ldt/ldt.py <...>`.
 | `ldt test` | Correr la suite de tests del proyecto |
 | `ldt docker check` | Buildear la imagen Docker en local (el árbol actual o un PR) antes de mergear |
 | `ldt tools` | Node, Python, uv, pnpm y Rust de tu máquina contra los que usan tus repos |
+| `ldt agents` | Los agentes de código que corren en [Herdr](https://herdr.dev): estado por repo, abrir o enfocar uno |
 | `ldt ports` | Qué escucha en cada puerto, y matar al que quedó colgado |
 | `ldt db` | Consultar la base PostgreSQL del proyecto (dev y solo lectura por defecto; `--prod` para producción) |
 | `ldt http` | Requests con salida legible; esperar a que un server levante |
@@ -257,6 +258,42 @@ confirmar el UAC); en Linux y macOS se actualiza pnpm y del resto te dice qué v
 instalar. `install.ps1 -ToolsSync` lo deja corriendo los lunes a las 10 (o apenas prendés la
 PC, si estaba apagada), con el resultado en `~/.ldt/logs/tools-sync.log`.
 
+### `ldt agents`
+
+Habla con [Herdr](https://herdr.dev), el multiplexor donde corren los agentes de código, por su
+propia CLI.
+
+```bash
+ldt agents status            # servidor vivo, workspaces, y cada agente: repo, estado, desde cuándo
+ldt agents open .            # enfoca el agente de este repo, o abre un workspace con Claude Code
+ldt agents open ../api --agent codex
+ldt agents focus w2:p1       # enfocar un agente por pane o nombre (los que da status)
+ldt agents status --session prueba   # otra sesión de Herdr (default: la de siempre)
+```
+
+`open` nunca duplica: si ya hay un pane parado en el repo, lo enfoca (si hay varios agentes, el que
+espera una respuesta). Ninguno arranca el servidor de Herdr ni cierra nada; sin Herdr o sin
+servidor responden con un error claro (`error.code` en `--json`: `herdr_missing`,
+`server_not_running`). Herdr no guarda desde cuándo un agente está en su estado: `ldt` lo anota
+cuando ve el cambio, así que en un agente que recién ve es sólo una cota (sale con `+` en el texto
+y `since_known: false`). Necesitás Herdr instalado o `HERDR_BIN` apuntando al binario.
+
+#### El plugin de Herdr
+
+`herdr-plugin/` es un plugin de Herdr con acciones sobre el repo del workspace en el que estás:
+levantar y parar el dev server, abrirlo en el navegador, abrirlo en VS Code y ver los logs (un pane
+abajo con `ldt dev logs -f`). Cada acción avisa en Herdr cómo salió, y lo que levanta aparece en
+`ldt status` como cualquier otro `ldt dev start`. Linkealo una vez:
+
+```bash
+herdr plugin link <ruta-a-ldt>/herdr-plugin
+herdr plugin action list --plugin ldt        # las acciones
+```
+
+Las acciones aparecen en el menú de Herdr del workspace. Un plugin linkeado vale para todas las
+sesiones de Herdr de tu usuario; `herdr plugin unlink ldt` lo saca. Por ahora es sólo para
+Windows (llama a `python`; en Linux y macOS el intérprete es `python3`).
+
 ### `ldt db`
 
 ```bash
@@ -299,7 +336,8 @@ Todo fuera del repo en el que se trabaja, en `~/.ldt/`: `sessions/` (browsers vi
 `daemons/` (registro por pid, para que un Chromium nunca quede invisible), `profiles/`
 (perfiles con login, sólo si se usó `--profile`), `shots/` (screenshots y PDFs), `logs/`
 (salida de los dev servers, de los tests, de `docker check` y de `tools sync`), `worktrees/` (los PRs que
-buildea `docker check`, se borran al terminar), `procs/` (procesos levantados por `ldt dev`).
+buildea `docker check`, se borran al terminar), `procs/` (procesos levantados por `ldt dev`), `agents.json` (desde cuándo está cada agente de Herdr en su
+estado).
 
 Se puede mover con la variable de entorno `LDT_HOME`.
 

@@ -1,0 +1,43 @@
+# Plugin de Herdr de ldt: acciones de `ldt` sobre el repo de un workspace.
+#
+# No tiene logica propia: cada accion llama a `ldt agents plugin <accion>` del mismo clon
+# (`../ldt.py`, Herdr corre las acciones con esta carpeta como cwd), asi el plugin y `ldt`
+# son siempre de la misma version. Se linkea con:
+#   herdr plugin link <ruta-al-clon>/herdr-plugin
+id = "ldt"
+name = "ldt"
+version = "0.1.0"
+min_herdr_version = "0.9.0"
+description = "Levantar, parar y abrir el proyecto del workspace con ldt"
+# `python` es el de Windows; en Linux y macOS se llama `python3` (pendiente si se usa ahi).
+platforms = ["windows"]
+
+[[actions]]
+id = "dev-start"
+title = "ldt: levantar dev server"
+contexts = ["workspace"]
+command = ["python", "../ldt.py", "agents", "plugin", "dev-start"]
+
+[[actions]]
+id = "dev-stop"
+title = "ldt: parar dev server"
+contexts = ["workspace"]
+command = ["python", "../ldt.py", "agents", "plugin", "dev-stop"]
+
+[[actions]]
+id = "open-browser"
+title = "ldt: abrir en el navegador"
+contexts = ["workspace"]
+command = ["python", "../ldt.py", "agents", "plugin", "open-browser"]
+
+[[actions]]
+id = "open-editor"
+title = "ldt: abrir en VS Code"
+contexts = ["workspace"]
+command = ["python", "../ldt.py", "agents", "plugin", "open-editor"]
+
+[[actions]]
+id = "logs"
+title = "ldt: ver logs del dev server"
+contexts = ["workspace"]
+command = ["python", "../ldt.py", "agents", "plugin", "logs"]
