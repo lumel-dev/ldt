@@ -70,13 +70,10 @@ misma regla.
 molesta cuando se rompe: el usuario suele tener su propio dev server corriendo en el puerto
 de siempre. Nada de barrer un puerto a ciegas.
 
-## CI
+## Sin CI
 
-`.github/workflows/ci.yml` corre en cada PR: compila todo, arma el parser entero con `ldt help`
-(si un `import` de arriba de un módulo pide playwright o psycopg2, se rompe acá) y corre
-`tests/` con `unittest` de la stdlib, que es lo único que se usa para no sumar dependencias.
-Un comando nuevo que importe algo de afuera lo hace adentro de la función que lo usa.
-Dependabot sólo sigue las actions de ese workflow.
+Este repo no tiene CI, a propósito. Antes de mergear, en local: `python -m compileall -q ldt ldt.py`,
+`python ldt.py help` y `python -m unittest discover -s tests`. Dependabot sólo sigue las actions.
 
 ## Cómo agregar un comando
 
