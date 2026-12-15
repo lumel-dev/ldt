@@ -70,6 +70,14 @@ misma regla.
 molesta cuando se rompe: el usuario suele tener su propio dev server corriendo en el puerto
 de siempre. Nada de barrer un puerto a ciegas.
 
+## CI
+
+`.github/workflows/ci.yml` corre en cada PR: compila todo, arma el parser entero con `ldt help`
+(si un `import` de arriba de un módulo pide playwright o psycopg2, se rompe acá) y corre
+`tests/` con `unittest` de la stdlib, que es lo único que se usa para no sumar dependencias.
+Un comando nuevo que importe algo de afuera lo hace adentro de la función que lo usa.
+Dependabot sólo sigue las actions de ese workflow.
+
 ## Cómo agregar un comando
 
 1. Un módulo en `ldt/cmds/` con funciones `cmd_*(a)` y un `register(sub)` que arma su
