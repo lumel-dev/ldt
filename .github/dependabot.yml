@@ -1,5 +1,5 @@
-# Sin dependencias de terceros: sólo hay que seguir las actions de la CI. Minors y patches
-# juntos en un PR por semana; los majors llegan de a uno.
+# Sin dependencias ni workflows propios no hay versiones que subir: con un límite mayor a 0 la
+# corrida semanal falla por no encontrar nada. Queda para los security updates, asignados.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -9,6 +9,7 @@ updates:
       day: monday
       time: "06:00"
       timezone: America/Argentina/Buenos_Aires
+    open-pull-requests-limit: 0
     assignees:
       - jlumel
     commit-message:
@@ -19,5 +20,3 @@ updates:
         applies-to: security-updates
         patterns:
           - "*"
-      minor-y-patch:
-        update-types: [minor, patch]
