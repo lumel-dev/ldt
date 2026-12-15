@@ -1,0 +1,23 @@
+# Sin dependencias de terceros: sólo hay que seguir las actions de la CI. Minors y patches
+# juntos en un PR por semana; los majors llegan de a uno.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Argentina/Buenos_Aires
+    assignees:
+      - jlumel
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      seguridad:
+        applies-to: security-updates
+        patterns:
+          - "*"
+      minor-y-patch:
+        update-types: [minor, patch]

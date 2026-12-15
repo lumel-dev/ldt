@@ -70,6 +70,11 @@ misma regla.
 molesta cuando se rompe: el usuario suele tener su propio dev server corriendo en el puerto
 de siempre. Nada de barrer un puerto a ciegas.
 
+## Sin CI
+
+Este repo no tiene CI, a propósito. Antes de mergear, en local: `python -m compileall -q ldt ldt.py`,
+`python ldt.py help` y `python -m unittest discover -s tests`. Dependabot sólo sigue las actions.
+
 ## Cómo agregar un comando
 
 1. Un módulo en `ldt/cmds/` con funciones `cmd_*(a)` y un `register(sub)` que arma su
