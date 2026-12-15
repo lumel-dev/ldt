@@ -73,7 +73,7 @@ de siempre. Nada de barrer un puerto a ciegas.
 ## Sin CI
 
 Este repo no tiene CI, a propósito. Antes de mergear, en local: `python -m compileall -q ldt ldt.py`,
-`python ldt.py help` y `python -m unittest discover -s tests`. Dependabot sólo sigue las actions.
+`python ldt.py help` y `python -m unittest discover -s tests`. Dependabot queda sólo para security updates: no hay versiones que seguir.
 
 ## Cómo agregar un comando
 
