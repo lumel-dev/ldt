@@ -161,8 +161,9 @@ trae). Las decisiones:
   `git fetch <remote> refs/pull/N/head`. Nunca se hace checkout en el árbol del usuario:
   puede tener cambios sin commitear, y otro agente puede estar trabajando en ese repo. El
   worktree se borra en un `finally`, falle lo que falle.
-- **La imagen se borra siempre** salvo `--keep`; la cache de build no, porque es lo que
-  hace rápido el siguiente chequeo. El tag es `ldt-check/<proyecto>:prN|local`, así que
+- **La imagen se borra siempre** salvo `--keep`, y al final se podan las capas de build sin uso hace
+  24 h (`prune_build_cache`): sin eso se juntan decenas de GB. Quedan las recientes, que hacen
+  rápido el siguiente chequeo, y los cache mounts (pnpm, uv). El tag es `ldt-check/<proyecto>:prN|local`, así que
   dos agentes en repos distintos no se pisan.
 - **`--build-env` no lee el archivo de entorno del proyecto.** Ahí suele estar la base de
   producción, y un `ARG` usado en un `RUN` queda en la cache y en el historial de la

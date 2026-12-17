@@ -207,8 +207,10 @@ ldt docker check --smoke "node -v"          # además, correr un comando adentro
 
 Necesitás Docker corriendo y, para `--pr`, que el remoto sea GitHub (baja `refs/pull/N/head`).
 Si la imagen trae playwright para Python, además levanta Chromium adentro, porque el build
-puede pasar y el browser no arrancar. Al terminar borra la imagen (`--keep` para dejarla)
-y el worktree del PR; la salida completa queda en `~/.ldt/logs/<proyecto>-docker[-prN].log`.
+puede pasar y el browser no arrancar. Al terminar borra la imagen (`--keep` para dejarla),
+el worktree del PR y las capas de build de Docker sin uso hace 24 horas (de cualquier proyecto);
+la caché de paquetes de los cache mounts queda. La salida completa va a
+`~/.ldt/logs/<proyecto>-docker[-prN].log`.
 
 **Las variables que el deploy le pasa al build no existen en local.** Un `next build` que
 importa la base al recolectar las rutas falla con "Falta DATABASE_URL". Pasala con

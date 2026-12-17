@@ -150,6 +150,22 @@ def uses_py_playwright(ctx: Path) -> bool:
     return re.search(r"^\s*[\"']?playwright\b", text, re.MULTILINE) is not None
 
 
+def prune_build_cache() -> None:
+    """Borra las capas de build que no se usan hace 24 h.
+
+    Sin esto se juntan decenas de GB, porque nadie las limpia. Las recientes quedan (una tanda de
+    chequeos comparte la imagen base) y los cache mounts (`type=exec.cachemount`: pnpm, uv)
+    tambien, para no bajar los mismos paquetes cada vez. Si falla no cambia el resultado del check.
+    """
+    try:
+        _run(
+            ["docker", "buildx", "prune", "-af", "--filter", "type=regular", "--filter", "until=24h"],
+            timeout=300,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+
+
 def cmd_check(a):
     root = core.find_root(Path(a.cwd))
     if not docker_up():
@@ -191,6 +207,7 @@ def cmd_check(a):
         ok = build.returncode == 0 and (smoke is None or smoke["ok"])
         if not a.keep:
             _run(["docker", "rmi", "-f", tag])
+        prune_build_cache()
     finally:
         if worktree:
             remove_worktree(root, worktree)
